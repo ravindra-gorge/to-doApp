@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Premium To-Do</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #5f2c82, #49a09d);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* Glass Card */
+.container {
+    width: 350px;
+    padding: 25px;
+    border-radius: 20px;
+    backdrop-filter: blur(15px);
+    background: rgba(255,255,255,0.15);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    color: white;
+    text-align: center;
+    animation: fadeIn 0.8s ease;
+}
+
+/* Heading */
+h2 {
+    margin-bottom: 15px;
+}
+
+/* Inputs */
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+}
+
+/* Button */
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(45deg, #ff6a00, #ee0979);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: scale(1.05);
+}
+
+/* Stats */
+.stats {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.2);
+}
+
+.stats div {
+    text-align: center;
+}
+
+/* Task List */
+ul {
+    list-style: none;
+    padding: 0;
+    margin-top: 15px;
+}
+
+li {
+    background: rgba(255,255,255,0.2);
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: slideUp 0.4s ease;
+}
+
+.completed {
+    text-decoration: line-through;
+    opacity: 0.6;
+}
+
+/* Priority glow */
+.high { box-shadow: 0 0 10px red; }
+.medium { box-shadow: 0 0 10px orange; }
+.low { box-shadow: 0 0 10px green; }
+
+/* Animation */
+@keyframes fadeIn {
+    from {opacity: 0;}
+    to {opacity: 1;}
+}
+
+@keyframes slideUp {
+    from {transform: translateY(20px); opacity: 0;}
+    to {transform: translateY(0); opacity: 1;}
+}
+
+/* Dark Mode */
+.dark {
+    background: #0f2027;
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+    .container {
+        width: 90%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>✨ Smart To-Do</h2>
+
+<button onclick="toggleDarkMode()">🌙 Dark Mode</button>
+
+<div class="stats">
+    <div>Total <br><span id="total">0</span></div>
+    <div>Done <br><span id="completed">0</span></div>
+    <div>Left <br><span id="pending">0</span></div>
+</div>
+
+<input type="text" id="task" placeholder="Enter task">
+<input type="time" id="time">
+
+<select id="priority">
+    <option value="1">High 🔥</option>
+    <option value="2">Medium ⚡</option>
+    <option value="3">Low 🌿</option>
+</select>
+
+<button onclick="addTask()">Add Task</button>
+
+<ul id="list"></ul>
+
+</div>
+
+<script>
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+let sound = new Audio("beep.mp3");
+
+if (Notification.permission !== "granted") {
+    Notification.requestPermission();
+}
+
+function toggleDarkMode() {
+    document.body.classList.toggle("dark");
+}
+
+function addTask() {
+    let task = document.getElementById("task").value;
+    let time = document.getElementById("time").value;
+    let priority = document.getElementById("priority").value;
+
+    if (!task || !time) {
+        alert("Enter task & time!");
+        return;
+    }
+
+    tasks.push({
+        task,
+        time,
+        priority,
+        completed: false,
+        alerted: false
+    });
+
+    save();
+    render();
+
+    // clear input
+    document.getElementById("task").value = "";
+}
+
+function save() {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function render() {
+    tasks.sort((a,b)=>a.priority-b.priority);
+
+    let html = "";
+    let done = 0;
+
+    tasks.forEach((t,i)=>{
+        if(t.completed) done++;
+
+        let cls = t.priority==1?"high":t.priority==2?"medium":"low";
+
+        html += `
+        <li class="${cls}">
+            <span class="${t.completed?'completed':''}">
+                ${t.task} ⏰ ${t.time}
+            </span>
+            <div>
+                <button onclick="complete(${i})">✔</button>
+                <button onclick="del(${i})">🗑</button>
+            </div>
+        </li>`;
+    });
+
+    list.innerHTML = html;
+
+    total.innerText = tasks.length;
+    completed.innerText = done;
+    pending.innerText = tasks.length - done;
+}
+
+function complete(i){
+    tasks[i].completed = true;
+    save(); render();
+}
+
+function del(i){
+    tasks.splice(i,1);
+    save(); render();
+}
+
+// Reminder
+setInterval(()=>{
+    let now = new Date();
+    let time = now.getHours().toString().padStart(2,'0') + ":" +
+               now.getMinutes().toString().padStart(2,'0');
+
+    tasks.forEach(t=>{
+        if(t.time===time && !t.alerted && !t.completed){
+            new Notification("⏰ Reminder",{body:t.task});
+            sound.play();
+            t.alerted = true;
+            save();
+        }
+    });
+},1000);
+
+render();
+</script>
+
+</body>
+</html>
